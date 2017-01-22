@@ -1,5 +1,3 @@
-# API
-
 We use [django REST Framework](http://www.django-rest-framework.org/) to enable API routing. Here below the basic configuration for REST as decribed in `miller/settings.py`
 
 ```python

@@ -49,7 +49,7 @@ If you're authentified, the same REST ives you back the list of PUBLIC stories P
 ## simple example
 Calling the api `http://localhost:8000/api/story/` via `GET` returns this list of story instances (you can specify the limit and offset params as wished - note that this may affect response time):
 
-```json
+```javascript
 {
   "count":87,
   "next":"http://localhost:8000/api/story/?limit=4&offset=4",

@@ -17,12 +17,14 @@ sudo pip install --upgrade pip
 sudo pip install --upgrade virtualenv 
 ```
 
-The default requirements.txt file contains the mysqldb library.
+The default requirements.txt file contains the mysqldb library. Comment this line in requirements.txt OR install proper `mysql_config` env variables[^2]
 ```
 sudo apt-get install mysql-server
+sudo apt-get install libmysqlclient-dev
 ```
 
-[^1]: add source /usr/local/bin/virtualenvwrapper.sh to your bash_rc file
+[^1]: add the line `source /usr/local/bin/virtualenvwrapper.sh` to your bash_rc file to load virtualenvwrapper on startup
+[^2]: cfr. this [stackoverflow question](http://stackoverflow.com/questions/19396616/environmenterror-mysql-config-not-found)
 
 Clone miller (we use a fake `/path/to/miller` dir here. Change to whatever location you use):
 
@@ -40,7 +42,13 @@ pip install -r requirements.txt
 
 Not that the mysl qlib (mysqldb) is included into requirements.txt
 
+## Configure django project
+```
+cd /path/to/miller
+cp miller/local_settings.py.example.py miller/local_settings.py
+```
 
+Change your configs for DATABASES or STATIC_ROOT in section 4
 
 ## Configuration steps for Nginx 
 

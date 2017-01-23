@@ -24,11 +24,11 @@ sudo apt-get install mysql-server
 
 [^1]: add source /usr/local/bin/virtualenvwrapper.sh to your bash_rc file
 
-Clone miller:
+Clone miller (we use a fake `/path/to/miller` dir here. Change to whatever location you use):
 
 ```
-git clone https://github.com/resume-unilu/miller
-cd miller
+git clone https://github.com/resume-unilu/miller /path/to/miller
+cd /path/to/miller
 ```
 
 Create a virtualenv for the miller project then install the required python packages:
@@ -42,5 +42,31 @@ Not that the mysl qlib (mysqldb) is included into requirements.txt
 
 
 
-## Nginx / UWSGI server
+## Configuration steps for Nginx 
+
+Copy and edit the nginx config fiel according to your system requirements.
+
+```
+cd /path/to/miller
+cp miller.nginx.conf.example miller.nginx.conf
+```
+Change the port then set the aliases for /static/ and /media/. In this installation we will user `/var/www/miller` as root to store the static files and serving the public media contents.
+Check the location of `uwsgi_params` and of the uwsgi socket.
+```
+# miller.nginx.conf
+include     /path/to/miller/uwsgi_params;
+````
+Once done, just softlink the conf to nginx sites-available stuff, softlink to sites-enabled then **reload** nginx:
+
+```
+sudo ln -s /path/to/miller/miller.nginx.conf /etc/nginx/sites-available/miller
+sudo ln -s /etc/nginx/sites-available/miller /etc/nginx/sites-enabled/miller
+sudo service nginx reload
+```
+This should not work, *not yet*. UWSGI is required to serve django fields, and we didn't configured yet. Check for errors: 
+````
+sudo tail /var/log/nginx/error.log
+```
+
+## install and configure UWSGI
 Follow the quickstart for UWSGI [http://uwsgi-docs.readthedocs.io/en/latest/WSGIquickstart.html]

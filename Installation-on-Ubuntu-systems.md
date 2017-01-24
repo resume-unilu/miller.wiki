@@ -1,15 +1,16 @@
 Those are a few steps to get a working production mode for Miller.
 It integrates the RESuME template.
 
-# install nginx
+## Install nginx
 ```
+sudo apg-get install nginx
 sudo service nginx start
 ```
-Change the NGINX default port if 80 is already used by apache by editing the `/etc/nginx/sites-enabled/default` vhost. In our exmple we will run NGINX behind 8080, so check in your browser if `http://localhost:8080/index.nginx-debian.html` works.
+if 80 is already used by apache, change the NGINX default port by editing the `/etc/nginx/sites-enabled/default` configuration. In our example we can run NGINX behind 8080. In any case, check in your browser if NGINX serves the basic index page `http://localhost:8080/index.nginx-debian.html` correctly behind the given port.
 
 
-# install dependencies: redis, python pip, virtualenv libmagickwand
-and [virtualenvwrapper](https://virtualenvwrapper.readthedocs.io/en/latest/), just need to add source file to your bashrc[^1]
+## Install dependencies
+Install : redis,  libmagickwand, python pip, virtualenv,[virtualenvwrapper](https://virtualenvwrapper.readthedocs.io/en/latest/)[^1]
 
 ```
 sudo apt-get install python-pip python-dev build-essential 
@@ -24,12 +25,21 @@ sudo apt-get install mysql-server
 sudo apt-get install libmysqlclient-dev
 ```
 
-To install redis, see [redis quickstart](https://redis.io/topics/quickstart)
+To install redis, see [redis quickstart](https://redis.io/topics/quickstart):
 
-[^1]: add the line `source /usr/local/bin/virtualenvwrapper.sh` to your bash_rc file to load virtualenvwrapper on startup
+```
+wget http://download.redis.io/redis-stable.tar.gz
+tar xvzf redis-stable.tar.gz
+cd redis-stable
+make
+```
+In order to run the command `make test`, `tcl` should be installed in your system via `sudo apt-get install tcl8.5`. If everything works as expected, run `make install`, then try the command `redis-server`. If called with param daemonize, redis will run in background: `redis-server --daemonize yes`.
+
+
+[^1]: To have virtualenwrapper always available, add the line `source /usr/local/bin/virtualenvwrapper.sh` to your bash_rc file to load virtualenvwrapper on startup.
 [^2]: cfr. this [stackoverflow question](http://stackoverflow.com/questions/19396616/environmenterror-mysql-config-not-found)
 
-# Installing Miller
+## Install Miller
 Clone miller (we use a fake `/path/to/miller` dir here. Change to whatever location you use):
 
 ```
@@ -46,16 +56,24 @@ pip install -r requirements.txt
 
 Not that the mysl qlib (mysqldb) is included into requirements.txt
 
-## Configure django project
+## Configure Miller django project
 ```
 cd /path/to/miller
 cp miller/local_settings.py.example.py miller/local_settings.py
 ```
 
 Change your configs for DATABASES or STATIC_ROOT in section 4
- Once done, test that everything is working
+Once done, install the db with `migrate` test that everything is working.
 
+```
 python manage.py migrate
+```
+
+Then test with: `python manage.py runserver 0.0.0.0:8000`
+
+## Install uwsgi
+UWsgi is the preferred way to work with nginx server.
+See the doc for [uwsgi](http://uwsgi-docs.readthedocs.io/en/latest/) then the tutorial [uswgi+django](http://uwsgi-docs.readthedocs.io/en/latest/tutorials/Django_and_nginx.html). To integrate uwsgi and nginx, follow Miller nginx configuration example file.
 
 ## Configuration steps for Nginx 
 
@@ -67,10 +85,12 @@ cp miller.nginx.conf.example miller.nginx.conf
 ```
 Change the port then set the aliases for /static/ and /media/. In this installation we will user `/var/www/miller` as root to store the static files and serving the public media contents.
 Check the location of `uwsgi_params` and of the uwsgi socket.
+
 ```
 # miller.nginx.conf
 include     /path/to/miller/uwsgi_params;
-````
+```
+
 Once done, just softlink the conf to nginx sites-available stuff, softlink to sites-enabled then **reload** nginx:
 
 ```

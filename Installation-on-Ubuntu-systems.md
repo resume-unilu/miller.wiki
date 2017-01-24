@@ -1,12 +1,4 @@
-Those are a few steps to get a working production mode for Miller.
-It integrates the RESuME template.
-
-## Install nginx
-```
-sudo apg-get install nginx
-sudo service nginx start
-```
-if 80 is already used by apache, change the NGINX default port by editing the `/etc/nginx/sites-enabled/default` configuration. In our example we can run NGINX behind 8080. In any case, check in your browser if NGINX serves the basic index page `http://localhost:8080/index.nginx-debian.html` correctly behind the given port.
+Those are a few steps to get a working production environment.
 
 
 ## Install dependencies
@@ -16,28 +8,50 @@ Install : redis,  libmagickwand, python pip, virtualenv,[virtualenvwrapper](http
 sudo apt-get install python-pip python-dev build-essential 
 sudo pip install --upgrade pip 
 sudo pip install --upgrade virtualenv 
-sudo apt-get install libmagickwand-dev
 ```
 
-The default requirements.txt file contains the mysqldb library. Comment this line in requirements.txt OR install proper `mysql_config` env variables[^2]
-```
-sudo apt-get install mysql-server
-sudo apt-get install libmysqlclient-dev
-```
+Miller makes use of Imagemagick features through [wand lib for python](http://docs.wand-py.org/en/0.4.4/) to create thumbnails for user uploaded resources: among them image resize and pdf snapshots.
 
-To install redis, see [redis quickstart](https://redis.io/topics/quickstart):
-
-```
-wget http://download.redis.io/redis-stable.tar.gz
-tar xvzf redis-stable.tar.gz
-cd redis-stable
-make
-```
-In order to run the command `make test`, `tcl` should be installed in your system via `sudo apt-get install tcl8.5`. If everything works as expected, run `make install`, then try the command `redis-server`. If called with param daemonize, redis will run in background: `redis-server --daemonize yes`.
-
+	sudo apt-get install libmagickwand-dev
 
 [^1]: To have virtualenwrapper always available, add the line `source /usr/local/bin/virtualenvwrapper.sh` to your bash_rc file to load virtualenvwrapper on startup.
+
+### install redis
+To install redis, see [redis quickstart](https://redis.io/topics/quickstart):
+
+
+	wget http://download.redis.io/redis-stable.tar.gz
+	tar xvzf redis-stable.tar.gz
+	cd redis-stable
+	make
+
+In order to run the command `make test`, `tcl` should be installed in your system via `sudo apt-get install tcl8.5`. If everything works as expected, run `make install`, then try the command `redis-server`. If called with param daemonize, redis will run in background: `redis-server --daemonize yes`.
+
+### install mysql (optional)
+Feel free to skip this session if you decided to use another database or mysql has already been configured for your system.
+
+	sudo apt install mysql-server mysql-client
+	sudo mysql_secure_installation
+	
+Then set the correct config for your system.
+If there is no libmysql installed - or a proper `mysql_config` cannot be found[^2], we should install:
+	
+	sudo apt-get install libmysqlclient-dev
+
+For mysql, create an user and create a database where he/she has all privileges granted:
+
+	mysql -u root -p
+	
+	mysql> CREATE DATABASE miller;	
+	mysql> CREATE USER 'miller'@'localhost' IDENTIFIED BY 'password';
+	mysql> GRANT ALL PRIVILEGES ON resume . * TO 'resume'@'localhost';
+	FLUSH PRIVILEGES
+	
 [^2]: cfr. this [stackoverflow question](http://stackoverflow.com/questions/19396616/environmenterror-mysql-config-not-found)
+
+
+
+
 
 ## Install Miller
 Clone miller (we use a fake `/path/to/miller` dir here. Change to whatever location you use):
@@ -47,61 +61,167 @@ git clone https://github.com/resume-unilu/miller /path/to/miller
 cd /path/to/miller
 ```
 
+### install python packages 
 Create a virtualenv for the miller project then install the required python packages:
-```
-cd miller
-mkvirtualenv miller
-pip install -r requirements.txt 
-```
+	
+	cd /path/to/miller
+	mkvirtualenv miller
+	pip install -r requirements.txt 
 
 Not that the mysl qlib (mysqldb) is included into requirements.txt
 
 ## Configure Miller django project
-```
-cd /path/to/miller
-cp miller/local_settings.py.example.py miller/local_settings.py
-```
 
-Change your configs for DATABASES or STATIC_ROOT in section 4
-Once done, install the db with `migrate` test that everything is working.
+	cd /path/to/miller
+	cp miller/local_settings.py.example.py miller/local_settings.py
 
-```
-python manage.py migrate
-```
+The variables set in the `local_settings` file will override those present in `settings.py`. ! Remember to change  the `SECRET_KEY` (e.g. try a django-secret-key-generator service) and the info about the database to be used: configs for DATABASES or STATIC_ROOT are in section 4.
+Once done, install the db with `migrate`.
+	
+	cd /path/to/miller
+	workon miller
+	python manage.py migrate
+	python manage.py createsuperuser	
 
-Then test with: `python manage.py runserver 0.0.0.0:8000`
+We should also initialize versioning[^3] and search engine - Miller makes use of python WHOOSH:
 
-## Install uwsgi
-UWsgi is the preferred way to work with nginx server.
-See the doc for [uwsgi](http://uwsgi-docs.readthedocs.io/en/latest/) then the tutorial [uswgi+django](http://uwsgi-docs.readthedocs.io/en/latest/tutorials/Django_and_nginx.html). To integrate uwsgi and nginx, follow Miller nginx configuration example file.
+	python manage.py init_whoosh
+	python manage.py init_git
 
-## Configuration steps for Nginx 
+
+Initialize with default tags:
+	
+	python manage.py loaddata miller.tag.json
+	
+Then test with: 
+	
+	python manage.py runserver 0.0.0.0:8000
+
+If you see something on your browser, port 8000, then is time to setup the production environment - serving the platform with NGINX.
+
+
+[^3]: Concerning git, you may want to start a git server somewhere. In this case, follow the git doc https://git-scm.com/book/en/v2/Git-on-the-Server-Setting-Up-the-Server or install gitlab and point to your `local_settings.GIT_ROOT`
+
+## Setup a production environment (uWSGI + nginx)
+This setup mostly follows [uwsgi documentation for Django and nginx](http://uwsgi-docs.readthedocs.io/en/latest/tutorials/Django_and_nginx.html).
+Create and chown the dir where log files and static files will be stored. We're going to use `/var/www` for simplicity sake
+	
+	mkdir /var/www/miller
+	sudo chown youruser:staff -R /var/www/miller 
+	
+Double check your `STATIC_ROOT` var in your `miller/local_settings.py` file, then run the collectstatic command:
+	
+	python manage.py collectstatic
+	
+### Install nginx
+
+	sudo apt-get install nginx
+	sudo service nginx start
+
+if 80 is already used by apache, change the NGINX default port by editing the `/etc/nginx/sites-enabled/default` configuration. For instance, we can run NGINX behind 8080. In any case, check in your browser if NGINX serves the basic index page with the port yu've chosen with `http://localhost:8080/index.nginx-debian.html`.
+
+### Configure Nginx 
 
 Copy and edit the nginx config fiel according to your system requirements.
 
-```
-cd /path/to/miller
-cp miller.nginx.conf.example miller.nginx.conf
-```
-Change the port then set the aliases for /static/ and /media/. In this installation we will user `/var/www/miller` as root to store the static files and serving the public media contents.
+	cd /path/to/miller
+	cp miller.nginx.conf.example miller.nginx.conf
+
+Change the port then set the aliases for /static/ and /media/, they should be under the `/var/www/miller` we set some paragraphs above.
+This way We let Nginx serve the static files and the public media contents directly.
 Check the location of `uwsgi_params` and of the uwsgi socket.
 
-```
-# miller.nginx.conf
-include     /path/to/miller/uwsgi_params;
-```
+	# miller.nginx.conf
+	include     /path/to/miller/uwsgi_params;
 
 Once done, just softlink the conf to nginx sites-available stuff, softlink to sites-enabled then **reload** nginx:
 
-```
-sudo ln -s /path/to/miller/miller.nginx.conf /etc/nginx/sites-available/miller
-sudo ln -s /etc/nginx/sites-available/miller /etc/nginx/sites-enabled/miller
-sudo service nginx reload
-```
-This should not work, *not yet*. UWSGI is required to serve django fields, and we didn't configured yet. Check for errors: 
-````
-sudo tail /var/log/nginx/error.log
-```
 
-## install and configure UWSGI
-Follow the quickstart for UWSGI [http://uwsgi-docs.readthedocs.io/en/latest/WSGIquickstart.html]
+	sudo ln -s /path/to/miller/miller.nginx.conf /etc/nginx/sites-available/miller
+	sudo ln -s /etc/nginx/sites-available/miller /etc/nginx/sites-enabled/miller
+	sudo service nginx reload
+
+This should not work, *not yet*. UWSGI is required to serve django fields, and we didn't configured yet. Check for errors: 
+
+	sudo tail /var/log/nginx/error.log
+
+Normally yous should see soething related to a `socket` ...
+
+
+### Install uwsgi
+UWsgi is the preferred way to work with nginx server.
+
+Copy `miller.uwsgi.ini.example` file to `miller.uwsgi.ini`:
+
+	cd /path/to/miller
+	cp miller.uwsgi.ini.example miller.uwsgi.ini`
+
+
+The content of the example file is:
+
+	[uwsgi]
+	uid = nginx
+	gid = nginx
+	
+	chdir        = /home/youruser/miller
+	module       = miller.wsgi
+	home         = /home/youruser/.virtualenvs/miller
+	master       = true
+	processes    = 2
+	socket       = /var/www/miller/miller.sock 
+	chmod-socket = 777
+	
+	vacuum       = true
+	daemonize    = /var/www/miller/uwsgi.log
+	
+	safe-pidfile = /var/www/miller/miller.pid
+	harakiri = 20
+
+Here, set the right configuration according to your system. Normally you should just change the `chdir` and the `home` properties.
+The line 
+	
+	socket       = /var/www/miller/miller.sock 
+
+tells nginx how to load miller behind uwsgi (the `uwsgi_pass` in nginx cofiguration).
+
+See the doc for [uwsgi](http://uwsgi-docs.readthedocs.io/en/latest/)  for more information on how the dirfferent vars work.
+
+### configure UWSGI
+Start uwsgi (with virtualenv activated) and check that everything works smoothly in your browser:
+
+	cd /path/to/miller
+	workon miller
+	uwsgi --ini miller.uwsgi.ini 
+	
+Then you can deactivate the virtualenv and install uwsgi system-wide, with vassals and everything with sudo:
+
+	deactivate
+	sudo pip install uwsgi
+	sudo mkdir /etc/uwsgi
+	sudo mkdir /etc/uwsgi/vassals
+
+	# Create a symlink for the `~/miller/miller.uwsgi.ini` file:
+
+	sudo ln -s ~/miller/miller.uwsgi.ini /etc/uwsgi/vassals/
+	
+	# run the emperor
+	uwsgi --emperor /etc/uwsgi/vassals
+	
+If and only if there are no errors, daemonize the emperor:
+
+	sudo uwsgi --emperor /etc/uwsgi/vassals --daemonize /var/log/uwsgi-emperor.log
+
+
+
+## Perform unit tests
+Run django test, using a test databse:
+
+	python manage.py test
+
+
+Without using a database backend, e.g. to test Zotero connection:
+
+	python manage.py test miller.test.zotero.ZoteroTest --testrunner=miller.test.NoDbTestRunner
+	
+	
+

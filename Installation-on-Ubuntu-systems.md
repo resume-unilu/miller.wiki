@@ -8,6 +8,7 @@ Install : redis,  libmagickwand, python pip, virtualenv,[virtualenvwrapper](http
 sudo apt-get install python-pip python-dev build-essential 
 sudo pip install --upgrade pip 
 sudo pip install --upgrade virtualenv 
+sudo pip install --upgrade virtualenvwrapper
 ```
 
 Miller makes use of Imagemagick features through [wand lib for python](http://docs.wand-py.org/en/0.4.4/) to create thumbnails for user uploaded resources: among them image resize and pdf snapshots.
@@ -85,7 +86,7 @@ Once done, install the db with `migrate`.
 
 We should also initialize versioning[^3] and search engine - Miller makes use of python WHOOSH:
 
-	python manage.py init_whoosh
+	python manage.py task update_whoosh
 	python manage.py init_git
 
 

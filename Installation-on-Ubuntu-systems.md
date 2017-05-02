@@ -28,29 +28,6 @@ To install redis, see [redis quickstart](https://redis.io/topics/quickstart):
 
 In order to run the command `make test`, `tcl` should be installed in your system via `sudo apt-get install tcl8.5`. If everything works as expected, run `make install`, then try the command `redis-server`. If called with param daemonize, redis will run in background: `redis-server --daemonize yes`.
 
-### install mysql (optional)
-Feel free to skip this session if you decided to use another database or mysql has already been configured for your system.
-
-	sudo apt install mysql-server mysql-client
-	sudo mysql_secure_installation
-	
-Then set the correct config for your system.
-If there is no libmysql installed - or a proper `mysql_config` cannot be found[^2], we should install:
-	
-	sudo apt-get install libmysqlclient-dev
-
-For mysql, create an user and create a database where he/she has all privileges granted:
-
-	mysql -u root -p
-	
-	mysql> CREATE DATABASE miller;	
-	mysql> CREATE USER 'miller'@'localhost' IDENTIFIED BY 'password';
-	mysql> GRANT ALL PRIVILEGES ON resume . * TO 'resume'@'localhost';
-	FLUSH PRIVILEGES
-	
-[^2]: cfr. this [stackoverflow question](http://stackoverflow.com/questions/19396616/environmenterror-mysql-config-not-found)
-
-
 
 
 
@@ -212,7 +189,53 @@ If and only if there are no errors, daemonize the emperor:
 
 	sudo uwsgi --emperor /etc/uwsgi/vassals --daemonize /var/log/uwsgi-emperor.log
 
+Make uWSGI startup when the system boots, edit `/etc/rc.local` and add:
 
+	/usr/local/bin/uwsgi sudo uwsgi --emperor /etc/uwsgi/vassals --daemonize /var/log/uwsgi-emperor.log
+
+### throubleshooting uwsgi
+When you have troubles dealing with 502 gateway errors, permissions and uwsgi socket.
+Please cfr this [complete stackoverflow answer](http://stackoverflow.com/questions/22071681/permission-denied-nginx-and-uwsgi-socket)
+
+You can test your uwsgi configuration before running as daemon:
+
+	cd /path/to/miller
+	uwsgi --chdir=/path/to/miller --module=miller.wsgi:application \
+	--master \
+	--pidfile=/tmp/miller.pid \
+	--socket=/var/www/miller/miller.sock \
+	--vacuum \
+	--harakiri=20 \
+	--home=/path/to/.virtualenvs/miller
+	--uid=www-data
+	--gid=www-data
+
+Note that `uid` and `gid` should be the same as nginx ones (`www-data` in our case).
+
+Logs files:
+/var/www/miller/uwsgi.log
+
+## Supervisord
+Supervisord is needed to run (and restart when needed) the `channel runworkers`, the `redis-server` daemon and `dapnhe asgi server` used by the realtime sockets or by django cahcing mechanism. 
+
+	sudo apt-get install supervisor
+	sudo easy_install supervisor
+
+Copy the file miller.supervisor.conf.example file and edit it according to your own miller settings.
+
+	cd /path/to/miller/
+	cp miller.supervisor.conf.example miller.supervisor.conf 
+
+Supervisor looks for configuration files in the `conf.d` dir. There we'll link our `miller.supervisor.conf` file so that it can be executed by supervisor.
+
+	sudo ln -s /home/miller/miller/miller.supervisor.conf /etc/supervisor/conf.d/
+	sudo service supervisor restart
+	
+Test that everything works with:
+
+	sudo supervisorctl status
+
+Check [supervisor documentation](http://supervisord.org/running.html) for further info.
 
 ## Perform unit tests
 Run django test, using a test databse:
@@ -225,4 +248,73 @@ Without using a database backend, e.g. to test Zotero connection:
 	python manage.py test miller.test.zotero.ZoteroTest --testrunner=miller.test.NoDbTestRunner
 	
 	
+# Postgres
+
+We used [generic installation of postgres](https://www.digitalocean.com/community/tutorials/how-to-install-and-use-postgresql-on-ubuntu-16-04) and a more specific [django integration](https://www.digitalocean.com/community/tutorials/how-to-use-postgresql-with-your-django-application-on-ubuntu-14-04)
+Install postgres on ubuntu:
+```
+sudo apt-get update
+sudo apt-get install postgresql postgresql-contrib
+```
+
+Then create the database and the user:
+
+```
+sudo su - postgres
+psql
+
+
+CREATE USER miller WITH PASSWORD 'XXXYYYzzz';
+CREATE DATABASE miller;
+GRANT ALL PRIVILEGES ON DATABASE miller TO miller;
+ALTER ROLE miller SET client_encoding TO 'utf8';
+ALTER ROLE miller SET default_transaction_isolation TO 'read committed';
+ALTER ROLE miller SET timezone TO 'UTC';
+```
+
+To migrate from mysql, a [nodejs script](https://github.com/AnatolyUss/nmig) by [AnatolyUss](https://github.com/AnatolyUss) has been used.
+After the migration, a few minor issues are still present.
+
+```
+ALTER TABLE public.actstream_action
+    ALTER COLUMN public TYPE boolean USING CASE public WHEN 0 THEN false ELSE true END;
+ALTER TABLE public.actstream_follow
+    ALTER COLUMN actor_only TYPE boolean USING CASE actor_only WHEN 0 THEN false ELSE true END;
+ALTER TABLE public.miller_document
+    ALTER COLUMN locked TYPE boolean USING CASE locked WHEN 0 THEN false ELSE true END;
+
+ALTER TABLE public.auth_user
+    ALTER COLUMN is_superuser TYPE boolean USING CASE is_superuser WHEN 0 THEN false ELSE true END;
+ALTER TABLE public.auth_user
+    ALTER COLUMN is_staff TYPE boolean USING CASE is_staff WHEN 0 THEN false ELSE true END;
+ALTER TABLE public.auth_user
+    ALTER COLUMN is_active TYPE boolean USING CASE is_active WHEN 0 THEN false ELSE true END;
+ALTER TABLE public.oauth2_provider_application
+    ALTER COLUMN skip_authorization TYPE boolean USING CASE skip_authorization WHEN 0 THEN false ELSE true END;
+ALTER TABLE public.social_auth_code
+    ALTER COLUMN verified TYPE boolean USING CASE verified WHEN 0 THEN false ELSE true END;
+```
+
+### install mysql (deprecated)
+Feel free to skip this session if you decided to use another database or mysql has already been configured for your system.
+
+	sudo apt install mysql-server mysql-client
+	sudo mysql_secure_installation
+	
+Then set the correct config for your system.
+If there is no libmysql installed - or a proper `mysql_config` cannot be found[^2], we should install:
+	
+	sudo apt-get install libmysqlclient-dev
+
+For mysql, create an user and create a database where he/she has all privileges granted:
+
+	mysql -u root -p
+	
+	mysql> CREATE DATABASE miller;	
+	mysql> CREATE USER 'miller'@'localhost' IDENTIFIED BY 'password';
+	mysql> GRANT ALL PRIVILEGES ON resume . * TO 'resume'@'localhost';
+	FLUSH PRIVILEGES
+	
+[^2]: cfr. this [stackoverflow question](http://stackoverflow.com/questions/19396616/environmenterror-mysql-config-not-found)
+
 

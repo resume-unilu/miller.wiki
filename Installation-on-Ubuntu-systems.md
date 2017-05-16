@@ -193,6 +193,37 @@ Make uWSGI startup when the system boots, edit `/etc/rc.local` and add:
 
 	/usr/local/bin/uwsgi sudo uwsgi --emperor /etc/uwsgi/vassals --daemonize /var/log/uwsgi-emperor.log
 
+### Configure UWSGI for systemd
+The configuration is similar to the above, only the service file is new, and the `miller.uwsgi.ini` is split in 2 files.
+So, 3 files are required for configuring uWSGI with systemd commands, such as:
+
+	sudo systemctl start uwsgi.service
+	sudo systemctl stop uwsgi.service
+	[sudo] systemctl status uwsgi.service
+	sudo systemctl enable uwsgi.service
+
+File `uwsgi.service.example` should be renamed to `uwsgi.service`, and placed in `/etc/systemd/system/` directory.
+This file points to the next file below.
+File `emperor.ini.example` should be renamed to `emperor.ini`, and placed in `/etc/uwsgi/` directory.
+This file then points to the next file below.
+File `miller.uwsgi.ini.example2` should be renamed to `miller.uwsgi.ini`, and placed in `/etc/uwsgi/vassals/` directory.
+
+`systemctl status uwsgi.service` outputs:
+
+	● uwsgi.service - uWSGI
+	   Loaded: loaded (/etc/systemd/system/uwsgi.service; disabled; vendor preset: enabled)
+	   Active: active (running) since Mon 2017-05-15 15:41:23 CEST; 18h ago
+	 Main PID: 8149 (uwsgi)
+	   Status: "The Emperor is governing 1 vassals"
+	    Tasks: 4
+	   Memory: 99.5M
+	      CPU: 6.765s
+	   CGroup: /system.slice/uwsgi.service
+		   ├─8149 /usr/local/bin/uwsgi --ini /etc/uwsgi/emperor.ini
+		   ├─8152 /usr/local/bin/uwsgi --ini miller.uwsgi.ini
+		   ├─8177 /usr/local/bin/uwsgi --ini miller.uwsgi.ini
+		   └─8178 /usr/local/bin/uwsgi --ini miller.uwsgi.ini
+
 ### throubleshooting uwsgi
 When you have troubles dealing with 502 gateway errors, permissions and uwsgi socket.
 Please cfr this [complete stackoverflow answer](http://stackoverflow.com/questions/22071681/permission-denied-nginx-and-uwsgi-socket)

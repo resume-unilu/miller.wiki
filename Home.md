@@ -5,6 +5,7 @@ Miller is the django app for **storytelling**
 1. step by step [installation on ubuntu](Installation-on-Ubuntu-systems) with [nginx](https://www.nginx.com/), [supervisord](http://supervisord.org/) and [uwsgi](http://uwsgi-docs.readthedocs.io/)
 2. about the [data model](Data-Model)
 3. [REST api](API) documentation
+4. [Bulk import from google spreadsheet]() of **tags** and **documents**
 
 ## Features
 1. git versioned markdown for each **story** with [gitpython](http://gitpython.readthedocs.io/en/stable/)
